@@ -3,6 +3,8 @@ package main
 import (
 	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -46,6 +48,38 @@ func TestNormalizePaths(t *testing.T) {
 		}
 
 		if !maps.Equal(res, test.expected) {
+			t.Errorf("Test %d (%s) failed with unmatched return value - %#v", i, test.description, res)
+			return
+		}
+
+		i++
+	}
+}
+
+func TestReadStdinPaths(t *testing.T) {
+	tests := []struct {
+		description string
+		input       string
+		expected    []string
+	}{
+		{description: "one per line", input: "a.js\nb/c.js\n", expected: []string{"a.js", "b/c.js"}},
+		{description: "no trailing newline", input: "a.js", expected: []string{"a.js"}},
+		{description: "blank lines and spaces", input: "  a.js  \n\n\t\nb.js\n", expected: []string{"a.js", "b.js"}},
+		{description: "crlf", input: "a.js\r\nb.js\r\n", expected: []string{"a.js", "b.js"}},
+		{description: "empty", input: "", expected: nil},
+		{description: "only blank lines", input: "\n\n", expected: nil},
+	}
+
+	i := 0
+	for _, test := range tests {
+		res, err := readStdinPaths(strings.NewReader(test.input))
+
+		if err != nil {
+			t.Errorf("Test %d (%s) failed with unmatched error value - %v", i, test.description, err)
+			return
+		}
+
+		if !slices.Equal(res, test.expected) {
 			t.Errorf("Test %d (%s) failed with unmatched return value - %#v", i, test.description, res)
 			return
 		}
