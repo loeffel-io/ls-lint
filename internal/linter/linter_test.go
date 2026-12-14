@@ -848,3 +848,42 @@ func TestLinter_Run(t *testing.T) {
 		i++
 	}
 }
+
+func TestLinter_Run_ExistsErrorNamesFiles(t *testing.T) {
+	linter := NewLinter(
+		".",
+		config.NewConfig(
+			config.Ls{
+				"test/*": config.Ls{
+					".png": "exists:0",
+				},
+			},
+			[]string{},
+		),
+		&debug.Statistic{
+			Start:   time.Now(),
+			RWMutex: new(sync.RWMutex),
+		},
+		[]*rule.Error{},
+	)
+
+	filesystem := fstest.MapFS{
+		"test":           &fstest.MapFile{Mode: fs.ModeDir},
+		"test/sub":       &fstest.MapFile{Mode: fs.ModeDir},
+		"test/sub/b.png": &fstest.MapFile{Mode: fs.ModePerm},
+		"test/sub/a.png": &fstest.MapFile{Mode: fs.ModePerm},
+	}
+
+	if err := linter.Run(filesystem, nil, false); err != nil {
+		t.Fatalf("run failed with %v", err)
+	}
+
+	if len(linter.GetErrors()) != 1 {
+		t.Fatalf("expected 1 error, got %d", len(linter.GetErrors()))
+	}
+
+	expected := "exists:0 (found 2: test/sub/a.png, test/sub/b.png)"
+	if res := linter.GetErrors()[0].GetRules()[0].GetErrorMessage(); res != expected {
+		t.Errorf("failed with unmatched error message - expected %s, got %s", expected, res)
+	}
+}
