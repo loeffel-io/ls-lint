@@ -12,7 +12,7 @@ type PascalCase struct {
 }
 
 func (rule *PascalCase) Init() Rule {
-	rule.name = "pascalcase"
+	rule.name = "PascalCase"
 	rule.exclusive = false
 	rule.RWMutex = new(sync.RWMutex)
 

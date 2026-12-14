@@ -12,7 +12,7 @@ type SnakeCase struct {
 }
 
 func (rule *SnakeCase) Init() Rule {
-	rule.name = "snakecase"
+	rule.name = "snake_case"
 	rule.exclusive = false
 	rule.RWMutex = new(sync.RWMutex)
 
