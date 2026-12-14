@@ -12,7 +12,7 @@ type CamelCase struct {
 }
 
 func (rule *CamelCase) Init() Rule {
-	rule.name = "camelcase"
+	rule.name = "camelCase"
 	rule.exclusive = false
 	rule.RWMutex = new(sync.RWMutex)
 
