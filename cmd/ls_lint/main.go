@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"maps"
 	"os"
@@ -30,6 +32,7 @@ func main() {
 	flagWorkdir := flags.String("workdir", ".", "change working directory before executing the given subcommand")
 	flagErrorOutputFormat := flags.String("error-output-format", "text", "use a specific error output format (text, json)")
 	flagWarn := flags.Bool("warn", false, "write lint errors to stdout instead of stderr (exit 0)")
+	flagStdin := flags.Bool("stdin", false, "read file and dir paths from stdin, one per line (for example git ls-files)")
 	flagDebug := flags.Bool("debug", false, "write debug informations to stdout")
 	flagVersion := flags.Bool("version", false, "prints version information for ls-lint")
 
@@ -68,8 +71,25 @@ func main() {
 		log.Fatal(err)
 	}
 
+	args := flags.Args()
+	if *flagStdin {
+		var stdinPaths []string
+		if stdinPaths, err = readStdinPaths(os.Stdin); err != nil {
+			log.Fatal(err)
+		}
+
+		// nothing on stdin means there is nothing to lint, not
+		// everything, so a hook running ls-lint on an empty list
+		// does not fall back to linting the whole tree
+		if len(stdinPaths) == 0 {
+			os.Exit(0)
+		}
+
+		args = append(args, stdinPaths...)
+	}
+
 	var paths map[string]struct{}
-	if paths, err = normalizePaths(absWorkdir, flags.Args()); err != nil {
+	if paths, err = normalizePaths(absWorkdir, args); err != nil {
 		log.Fatal(err)
 	}
 
@@ -168,6 +188,21 @@ func main() {
 	}
 
 	os.Exit(exitCode)
+}
+
+// readStdinPaths reads one path per line, skipping blank lines and
+// trimming surrounding space and CR leftovers from CRLF input.
+func readStdinPaths(reader io.Reader) ([]string, error) {
+	var paths []string
+
+	scanner := bufio.NewScanner(reader)
+	for scanner.Scan() {
+		if path := strings.TrimSpace(scanner.Text()); path != "" {
+			paths = append(paths, path)
+		}
+	}
+
+	return paths, scanner.Err()
 }
 
 func normalizePaths(
