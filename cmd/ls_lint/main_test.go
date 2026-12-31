@@ -53,3 +53,47 @@ func TestNormalizePaths(t *testing.T) {
 		i++
 	}
 }
+
+func TestGithubErrorLine(t *testing.T) {
+	tests := []struct {
+		description string
+		path        string
+		ext         string
+		messages    []string
+		expected    string
+	}{
+		{
+			description: "plain",
+			path:        "src/MooCow.js",
+			ext:         ".*",
+			messages:    []string{"kebabcase"},
+			expected:    "::error file=src/MooCow.js,title=ls-lint::src/MooCow.js failed for `.*` rules: kebabcase",
+		},
+		{
+			description: "multiple rules",
+			path:        "src/moo_cow.js",
+			ext:         ".js",
+			messages:    []string{"kebab-case", "exists:1 (found 0)"},
+			expected:    "::error file=src/moo_cow.js,title=ls-lint::src/moo_cow.js failed for `.js` rules: kebab-case | exists:1 (found 0)",
+		},
+		{
+			description: "escapes property and message",
+			path:        "C:\\src\\a,b.js",
+			ext:         ".js",
+			messages:    []string{"regex:100%\n"},
+			expected:    "::error file=C%3A\\src\\a%2Cb.js,title=ls-lint::C:\\src\\a,b.js failed for `.js` rules: regex:100%25%0A",
+		},
+	}
+
+	i := 0
+	for _, test := range tests {
+		res := githubErrorLine(test.path, test.ext, test.messages)
+
+		if res != test.expected {
+			t.Errorf("Test %d (%s) failed with unmatched return value - expected %s, got %s", i, test.description, test.expected, res)
+			return
+		}
+
+		i++
+	}
+}

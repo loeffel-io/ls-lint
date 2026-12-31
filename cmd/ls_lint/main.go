@@ -28,7 +28,7 @@ func main() {
 	writer := os.Stdout
 	flags := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
 	flagWorkdir := flags.String("workdir", ".", "change working directory before executing the given subcommand")
-	flagErrorOutputFormat := flags.String("error-output-format", "text", "use a specific error output format (text, json)")
+	flagErrorOutputFormat := flags.String("error-output-format", "text", "use a specific error output format (text, json, github)")
 	flagWarn := flags.Bool("warn", false, "write lint errors to stdout instead of stderr (exit 0)")
 	flagDebug := flags.Bool("debug", false, "write debug informations to stdout")
 	flagVersion := flags.Bool("version", false, "prints version information for ls-lint")
@@ -144,6 +144,27 @@ func main() {
 		if _, err = fmt.Fprintln(writer, string(jsonStr)); err != nil {
 			log.Fatal(err)
 		}
+	case "github":
+		for _, ruleErr := range lslintLinter.GetErrors() {
+			var ruleMessages []string
+
+			path := ruleErr.GetPath()
+			if path == "" {
+				path = "."
+			}
+
+			for _, errRule := range ruleErr.GetRules() {
+				if !ruleErr.IsDir() && errRule.GetName() == "exists" {
+					continue
+				}
+
+				ruleMessages = append(ruleMessages, errRule.GetErrorMessage())
+			}
+
+			if _, err = fmt.Fprintln(writer, githubErrorLine(path, ruleErr.GetExt(), ruleMessages)); err != nil {
+				log.Fatal(err)
+			}
+		}
 	default:
 		for _, ruleErr := range lslintLinter.GetErrors() {
 			var ruleMessages []string
@@ -168,6 +189,33 @@ func main() {
 	}
 
 	os.Exit(exitCode)
+}
+
+// githubErrorLine renders one lint error as a GitHub Actions workflow
+// command, so the run shows up as an annotation instead of plain log lines.
+// See https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
+func githubErrorLine(path string, ext string, messages []string) string {
+	message := fmt.Sprintf("%s failed for `%s` rules: %s", path, ext, strings.Join(messages, " | "))
+
+	return fmt.Sprintf("::error file=%s,title=ls-lint::%s", escapeGithubProperty(path), escapeGithubData(message))
+}
+
+func escapeGithubData(value string) string {
+	return strings.NewReplacer(
+		"%", "%25",
+		"\r", "%0D",
+		"\n", "%0A",
+	).Replace(value)
+}
+
+func escapeGithubProperty(value string) string {
+	return strings.NewReplacer(
+		"%", "%25",
+		"\r", "%0D",
+		"\n", "%0A",
+		":", "%3A",
+		",", "%2C",
+	).Replace(value)
 }
 
 func normalizePaths(
