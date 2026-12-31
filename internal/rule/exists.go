@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ type Exists struct {
 	min       uint16
 	max       uint16
 	count     uint16
+	names     []string
 	test      int
 	*sync.RWMutex
 }
@@ -138,12 +140,38 @@ func (rule *Exists) incrementCount() {
 	rule.count++
 }
 
+// AddName remembers a path that was counted by Validate, so an exists
+// error can name the files that broke the rule instead of just counting
+// them (#258). The linter records the names because it knows the full
+// path, while Validate only sees the name without its extension.
+func (rule *Exists) AddName(name string) {
+	rule.Lock()
+	defer rule.Unlock()
+
+	rule.names = append(rule.names, name)
+}
+
+func (rule *Exists) getNames() []string {
+	rule.RLock()
+	defer rule.RUnlock()
+
+	return slices.Clone(rule.names)
+}
+
 func (rule *Exists) GetErrorMessage() string {
+	var message string
 	if rule.getMin() == rule.getMax() {
-		return fmt.Sprintf("%s:%d (found %d)", rule.GetName(), rule.getMin(), rule.getCount())
+		message = fmt.Sprintf("%s:%d (found %d", rule.GetName(), rule.getMin(), rule.getCount())
+	} else {
+		message = fmt.Sprintf("%s:%d-%d (found %d", rule.GetName(), rule.getMin(), rule.getMax(), rule.getCount())
 	}
 
-	return fmt.Sprintf("%s:%d-%d (found %d)", rule.GetName(), rule.getMin(), rule.getMax(), rule.getCount())
+	if names := rule.getNames(); len(names) > 0 {
+		slices.Sort(names)
+		message += ": " + strings.Join(slices.Compact(names), ", ")
+	}
+
+	return message + ")"
 }
 
 func (rule *Exists) Copy() Rule {

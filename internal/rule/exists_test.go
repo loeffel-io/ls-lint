@@ -79,3 +79,42 @@ func TestExists_Validate(t *testing.T) {
 		i++
 	}
 }
+
+func TestExists_GetErrorMessage(t *testing.T) {
+	tests := []*struct {
+		params   []string
+		names    []string
+		expected string
+	}{
+		{params: []string{"1"}, names: []string{}, expected: "exists:1 (found 0)"},
+		{params: []string{"0"}, names: []string{"src/b.js", "src/a.js"}, expected: "exists:0 (found 2: src/a.js, src/b.js)"},
+		{params: []string{"1-2"}, names: []string{"src/a.js"}, expected: "exists:1-2 (found 1: src/a.js)"},
+	}
+
+	i := 0
+	for _, test := range tests {
+		rule := new(Exists)
+		rule.Init()
+
+		if err := rule.SetParameters(test.params); err != nil {
+			t.Errorf("Test %d failed with unmatched error - %e", i, err)
+			return
+		}
+
+		for _, name := range test.names {
+			// the linter counts first, then records the name
+			if _, err := rule.Validate(name, "", false); err != nil {
+				t.Errorf("Test %d failed with unmatched error - %e", i, err)
+				return
+			}
+			rule.AddName(name)
+		}
+
+		if res := rule.GetErrorMessage(); res != test.expected {
+			t.Errorf("Test %d failed with unmatched error message - expected %s, got %s", i, test.expected, res)
+			return
+		}
+
+		i++
+	}
+}

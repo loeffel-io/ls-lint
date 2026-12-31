@@ -99,6 +99,10 @@ func (linter *Linter) validateDir(index config.RuleIndex, path string, validate 
 				return err
 			}
 
+			if existsRule, ok := ruleDir.(*rule.Exists); ok {
+				existsRule.AddName(filepath.ToSlash(path))
+			}
+
 			if !ruleDir.GetExclusive() {
 				rulesMutex.Lock()
 				rulesNonExclusiveCount++
@@ -181,6 +185,10 @@ func (linter *Linter) validateFile(index config.RuleIndex, path string, validate
 					valid, err := ruleFile.Validate(withoutExt, pathDir, ruleFile.GetName() != "exists")
 					if err != nil {
 						return err
+					}
+
+					if existsRule, ok := ruleFile.(*rule.Exists); ok {
+						existsRule.AddName(filepath.ToSlash(path))
 					}
 
 					if !ruleFile.GetExclusive() {
