@@ -422,6 +422,65 @@ func TestLinter_Run(t *testing.T) {
 			expectedErrors: []*rule.Error{},
 		},
 		{
+			description: "#344: exists below a wildcard needs every matched subdirectory",
+			filesystem: fstest.MapFS{
+				"src":                 &fstest.MapFile{Mode: fs.ModeDir},
+				"src/api":             &fstest.MapFile{Mode: fs.ModeDir},
+				"src/users":           &fstest.MapFile{Mode: fs.ModeDir},
+				"src/users/models":    &fstest.MapFile{Mode: fs.ModeDir},
+				"src/users/resolvers": &fstest.MapFile{Mode: fs.ModeDir},
+			},
+			paths: nil,
+			linter: NewLinter(
+				".",
+				config.NewConfig(
+					config.Ls{
+						"src/*": config.Ls{
+							"models": config.Ls{
+								".dir": "exists:1",
+							},
+							"resolvers": config.Ls{
+								".dir": "exists:1",
+							},
+						},
+					},
+					[]string{},
+				),
+				&debug.Statistic{
+					Start:     start,
+					Files:     0,
+					FileSkips: 0,
+					Dirs:      0,
+					DirSkips:  0,
+					RWMutex:   new(sync.RWMutex),
+				},
+				[]*rule.Error{},
+			),
+			expectedErr: nil,
+			expectedStatistic: &debug.Statistic{
+				Start:     start,
+				Files:     0,
+				FileSkips: 0,
+				Dirs:      6,
+				DirSkips:  0,
+				RWMutex:   new(sync.RWMutex),
+			},
+			expectedErrors: []*rule.Error{
+				{
+					Path:    "src/api/models",
+					Ext:     ".dir",
+					Rules:   []rule.Rule{new(rule.Exists).Init()},
+					RWMutex: new(sync.RWMutex),
+				},
+				{
+					Path:    "src/api/resolvers",
+					Ext:     ".dir",
+					Rules:   []rule.Rule{new(rule.Exists).Init()},
+					RWMutex: new(sync.RWMutex),
+				},
+			},
+		},
+		{
 			description: "#330: exists with ignored glob directories",
 			filesystem: fstest.MapFS{
 				"docs":                                           &fstest.MapFile{Mode: fs.ModeDir},
