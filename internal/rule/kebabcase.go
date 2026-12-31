@@ -12,7 +12,7 @@ type KebabCase struct {
 }
 
 func (rule *KebabCase) Init() Rule {
-	rule.name = "kebabcase"
+	rule.name = "kebab-case"
 	rule.exclusive = false
 	rule.RWMutex = new(sync.RWMutex)
 
