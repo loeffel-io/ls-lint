@@ -311,6 +311,11 @@ func (linter *Linter) Run(filesystem fs.FS, paths map[string]struct{}, debug boo
 			return fmt.Errorf("%s not found", path)
 		}
 
+		// unreadable dir: fail, else it passes as clean
+		if err != nil {
+			return err
+		}
+
 		var indexDir, ext string
 		validate := len(paths) == 0
 		if _, ok := paths[path]; !validate {
